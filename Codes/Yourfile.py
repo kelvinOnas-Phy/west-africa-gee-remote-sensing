@@ -1,7 +1,7 @@
 # NAPS Aerosol and Cloud Analysis: Harmattan vs Monsoon
 # Run in Google Colab, from top to bottom.
 
-# 1. Import libraries and connect to Google Drive
+# Import libraries and connect to Google Drive
 
 import os
 import pandas as pd
@@ -24,7 +24,7 @@ ee.Initialize(project='your-earth-engine-project-id')
 print('Setup complete')
 
 
-# 2. Define the study area and city locations
+# Define the study area and city locations
 
 cities = {
     'Port Harcourt': [7.00, 4.85],
@@ -49,7 +49,7 @@ monsoon_months = [6, 7, 8, 9]
 print('Study locations are ready')
 
 
-# 3. Extract monthly AOD from MODIS MCD19A2 MAIAC
+# Extract monthly AOD from MODIS MCD19A2 MAIAC
 
 # The study starts in December 2019 and continues through December 2020.
 # The end date in filterDate is exclusive, so each month ends at the
@@ -120,7 +120,7 @@ print('Monthly AOD extraction complete')
 print(df_aod.head())
 
 
-# 4. Extract daily cloud fraction from MODIS MOD09GA
+# Extract daily cloud fraction from MODIS MOD09GA
 
 # In the state_1km quality band, bits 0 and 1 describe cloud state:
 # 0 = clear, 1 = cloudy, 2 = mixed, 3 = not set.
@@ -194,7 +194,7 @@ print('Daily cloud extraction complete')
 print(df_cloud.head())
 
 
-# 5. Calculate seasonal AOD and cloud summaries
+# Calculate seasonal AOD and cloud summaries
 
 def find_season(month, year):
     if (year == 2019 and month == 12) or (year == 2020 and month in [1, 2]):
@@ -233,7 +233,7 @@ print('\nSeasonal cloud fraction')
 print(cloud_season.round(3).to_string(index=False))
 
 
-# 6. Plot seasonal mean AOD for each city
+# Plot seasonal mean AOD for each city
 
 city_order = list(cities.keys())
 x = np.arange(len(city_order))
@@ -268,7 +268,7 @@ plt.savefig(base_folder + '/charts/seasonal_AOD.png', dpi=300)
 plt.show()
 
 
-# 7. Plot seasonal cloud fraction for each city
+# Plot seasonal cloud fraction for each city
 
 x = np.arange(len(city_order))
 bar_width = 0.35
@@ -301,7 +301,7 @@ plt.savefig(base_folder + '/charts/seasonal_cloud_fraction.png', dpi=300)
 plt.show()
 
 
-# 8. Create the combined seasonal summary table
+# Create the combined seasonal summary table
 
 summary = pd.merge(
     aod_season,
