@@ -82,8 +82,8 @@ Run the notebooks in order: `01_extract_aod`, `02_extract_cloud`, `03_maps`, `04
 
 ## Author
 
-Kelvin Onas, Federal University Otuoke. [email / link]
+Kelvin Onas, Federal University Otuoke. 
 
-## License and citation
+## License
 
-[MIT or CC-BY 4.0]. Add a `CITATION.cff` if you want the repo to be citable.
+[MIT or CC-BY 4.0].
