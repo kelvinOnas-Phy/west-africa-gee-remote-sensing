@@ -28,17 +28,42 @@ Cloud: MOD09GA 1 km cloudy-pixel fraction; mean ± SD across days.
 
 ## Figures
 
-| Figure | What it shows |
-|---|---|
-| `fig01_study_area` | Study cities (10 km radius) |
-| `fig02_aod_by_season` | Daily AOD boxplots by city and season, with n |
-| `fig03_cloud_by_season` | Daily cloudy-pixel fraction by city and season |
-| `fig04_monthly_variation` | Monthly mean AOD and cloud fraction (months with data only) |
-| `fig05_aod_vs_cloud` | AOD vs cloud fraction, Spearman rho (association, not causation) |
-| `fig06_sentinel2_reflectance` | Sentinel-2 surface reflectance context (not AOD) |
-| `fig07_mod08_annual_cycle` | MOD08 12-month cycle (1-degree pixels, regional context) |
-| `fig08_aod_maps_2020` | Harmattan vs monsoon AOD maps, 5 km, grey = no valid retrieval |
-| Seasonal AOD bars, cloud bars | Grouped bars with n and error bars |
+### AOD maps: Harmattan vs monsoon
+
+![Harmattan vs monsoon AOD maps](Figures/Map/aod_harmattan_vs_monsoon.png)
+
+*Seasonal mean AOD at 5 km. Grey = no valid retrieval.*
+
+### Seasonal mean AOD
+
+![Seasonal mean AOD by city](Figures/Charts/seasonal_mean_aod_bar.png)
+
+*Grouped bars with n and error bars.*
+
+### Daily cloudy-pixel fraction per city
+
+![Daily cloud fraction per city (MOD09GA)](Figures/Charts/cloud_fraction_MOD09GA_per_city.png)
+
+*MOD09GA 1 km cloudy-pixel fraction, computed per city per day.*
+
+### Seasonal cloud fraction (proxy)
+
+![Seasonal cloud fraction (proxy)](Figures/Charts/cloud_fraction_seasonal_PROXY.png)
+
+*Seasonal cloud fraction by city (proxy estimate).*
+
+<!--
+Figures below are described in the analysis but are not yet in the repo.
+Add the PNG files, then move each one up as an image, e.g.
+![Study area](Figures/Charts/fig01_study_area.png)
+
+fig01_study_area             Study cities (10 km radius)
+fig02_aod_by_season          Daily AOD boxplots by city and season, with n
+fig04_monthly_variation      Monthly mean AOD and cloud fraction (months with data only)
+fig05_aod_vs_cloud           AOD vs cloud fraction, Spearman rho (association, not causation)
+fig06_sentinel2_reflectance  Sentinel-2 surface reflectance context (not AOD)
+fig07_mod08_annual_cycle     MOD08 12-month cycle (1-degree pixels, regional context)
+-->
 
 ## Methods (short)
 
@@ -59,6 +84,8 @@ Full details and thresholds: see `METHODS.md`.
 - MOD08 pixels are 1 degree, so the four cities share pixels.
 
 ## Training impact (NAPS GEE/Python series)
+
+![Training impact](Figures/Charts/training_impact.png)
 
 - 78 students trained, 69 certified (88%). Certified = completed the final exercise (MAIAC AOD map and time series).
 - Participants: Port Harcourt 25, Warri 20, Yenagoa 18, Bonny Island 15. *(Keep only if participants came from those cities; otherwise group by cohort/year.)*
@@ -82,7 +109,7 @@ Run the notebooks in order: `01_extract_aod`, `02_extract_cloud`, `03_maps`, `04
 
 ## Author
 
-Kelvin Onas, Federal University Otuoke. 
+Kelvin Onas, Federal University Otuoke.
 
 ## License
 
