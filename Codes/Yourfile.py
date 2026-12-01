@@ -1,7 +1,5 @@
 # NAPS Aerosol and Cloud Analysis: Harmattan vs Monsoon
-# Run in Google Colab, from top to bottom.
-
-# Import libraries and connect to Google Drive
+# Google Colab notebook
 
 import os
 import pandas as pd
@@ -12,20 +10,17 @@ from google.colab import drive
 
 drive.mount('/content/drive')
 
-# Create folders for the results
 base_folder = '/content/drive/MyDrive/NAPS_Aerosol_2020'
 os.makedirs(base_folder + '/tables', exist_ok=True)
 os.makedirs(base_folder + '/charts', exist_ok=True)
 
-# Connect to Google Earth Engine
 ee.Authenticate()
 ee.Initialize(project='your-earth-engine-project-id')
 
 print('Setup complete')
 
 
-# Define the study area and city locations
-
+# Study locations
 cities = {
     'Port Harcourt': [7.00, 4.85],
     'Warri': [5.75, 5.52],
@@ -33,28 +28,20 @@ cities = {
     'Bonny Island': [7.17, 4.42]
 }
 
-# A 10 km buffer is used around each city
 city_buffers = {}
+for city, coords in cities.items():
+    point = ee.Geometry.Point(coords)
+    city_buffers[city] = point.buffer(10000)   # 10 km buffer
 
-for city, coordinates in cities.items():
-    point = ee.Geometry.Point(coordinates)
-    city_buffers[city] = point.buffer(10000)
-
-# Niger Delta study region
 region = ee.Geometry.Rectangle([4.5, 3.8, 8.0, 6.2])
 
 harmattan_months = [12, 1, 2]
 monsoon_months = [6, 7, 8, 9]
 
-print('Study locations are ready')
+print('Locations ready')
 
 
-# Extract monthly AOD from MODIS MCD19A2 MAIAC
-
-# The study starts in December 2019 and continues through December 2020.
-# The end date in filterDate is exclusive, so each month ends at the
-# first day of the following month.
-
+# Monthly AOD from MODIS MCD19A2 (MAIAC)
 aod_collection = ee.ImageCollection('MODIS/061/MCD19A2_GRANULES')
 
 months = [
@@ -67,34 +54,27 @@ months = [
 aod_records = []
 
 for year, month in months:
-    start_date = f'{year}-{month:02d}-01'
-
+    start = f'{year}-{month:02d}-01'
     if month == 12:
-        end_date = f'{year + 1}-01-01'
+        end = f'{year+1}-01-01'
     else:
-        end_date = f'{year}-{month + 1:02d}-01'
+        end = f'{year}-{month+1:02d}-01'
 
-    monthly_images = (
-        aod_collection
-        .filterDate(start_date, end_date)
-        .filterBounds(region)
-        .select('Optical_Depth_055')
-    )
+    monthly = (aod_collection
+               .filterDate(start, end)
+               .filterBounds(region)
+               .select('Optical_Depth_055'))
 
-    image_count = monthly_images.size().getInfo()
-
-    if image_count == 0:
-        print('No AOD images for', start_date)
+    n = monthly.size().getInfo()
+    if n == 0:
+        print('No images for', start)
         continue
 
-    # Convert the stored AOD values to physical AOD units
-    monthly_mean = monthly_images.mean().multiply(0.001)
+    mean_img = monthly.mean().multiply(0.001)   # scale factor
 
     for city, buffer in city_buffers.items():
-        statistics = monthly_mean.reduceRegion(
-            reducer=ee.Reducer.mean().combine(
-                ee.Reducer.stdDev(), sharedInputs=True
-            ),
+        stats = mean_img.reduceRegion(
+            reducer=ee.Reducer.mean().combine(ee.Reducer.stdDev(), sharedInputs=True),
             geometry=buffer,
             scale=1000,
             maxPixels=1e8
@@ -104,59 +84,46 @@ for year, month in months:
             'year': year,
             'month': month,
             'city': city,
-            'AOD_mean': statistics.get('Optical_Depth_055_mean'),
-            'AOD_std': statistics.get('Optical_Depth_055_stdDev'),
-            'image_count': image_count
+            'AOD_mean': stats.get('Optical_Depth_055_mean'),
+            'AOD_std': stats.get('Optical_Depth_055_stdDev'),
+            'image_count': n
         })
 
 df_aod = pd.DataFrame(aod_records)
 
 if df_aod.empty:
-    raise ValueError('No AOD data were returned. Check the Earth Engine connection and dates.')
+    raise ValueError('No AOD data returned')
 
 df_aod.to_csv(base_folder + '/tables/monthly_AOD.csv', index=False)
-
-print('Monthly AOD extraction complete')
+print('AOD extraction done')
 print(df_aod.head())
 
 
-# Extract daily cloud fraction from MODIS MOD09GA
-
-# In the state_1km quality band, bits 0 and 1 describe cloud state:
-# 0 = clear, 1 = cloudy, 2 = mixed, 3 = not set.
-# We calculate the fraction of valid pixels classified as cloudy.
-# Pixels marked 'not set' are excluded.
-
+# Daily cloud fraction from MOD09GA
+# state_1km bits 0-1: 0=clear, 1=cloudy, 2=mixed, 3=not set
 cloud_collection = ee.ImageCollection('MODIS/061/MOD09GA')
 
 cloud_records = []
 
-# Only dates in the two seasons are needed
 season_periods = [
     ('2019-12-01', '2020-03-01', 'Harmattan'),
     ('2020-06-01', '2020-10-01', 'Monsoon')
 ]
 
 for city, buffer in city_buffers.items():
-    for start_date, end_date, season in season_periods:
+    for start, end, season in season_periods:
 
-        daily_images = (
-            cloud_collection
-            .filterDate(start_date, end_date)
-            .filterBounds(buffer)
-            .select('state_1km')
-        )
+        daily = (cloud_collection
+                 .filterDate(start, end)
+                 .filterBounds(buffer)
+                 .select('state_1km'))
 
-        def calculate_daily_cloud(image):
-            image = ee.Image(image)
-            state = image.select('state_1km').bitwiseAnd(3)
+        def calc_cloud(img):
+            state = img.select('state_1km').bitwiseAnd(3)
+            valid = state.neq(3)
+            cloudy = state.eq(1).updateMask(valid)
 
-            valid_pixels = state.neq(3)
-            cloudy_pixels = state.eq(1)
-
-            cloudy_pixels = cloudy_pixels.updateMask(valid_pixels)
-
-            cloud_fraction = cloudy_pixels.reduceRegion(
+            frac = cloudy.reduceRegion(
                 reducer=ee.Reducer.mean(),
                 geometry=buffer,
                 scale=1000,
@@ -164,203 +131,126 @@ for city, buffer in city_buffers.items():
             ).get('state_1km')
 
             return ee.Feature(None, {
-                'date': image.date().format('YYYY-MM-dd'),
+                'date': img.date().format('YYYY-MM-dd'),
                 'city': city,
                 'season': season,
-                'cloud_frac': cloud_fraction
+                'cloud_frac': frac
             })
 
-        daily_results = ee.FeatureCollection(
-            daily_images.map(calculate_daily_cloud)
-        )
+        results = ee.FeatureCollection(daily.map(calc_cloud)).getInfo()
 
-        result_info = daily_results.getInfo()
-
-        for feature in result_info['features']:
-            properties = feature['properties']
-
-            if properties.get('cloud_frac') is not None:
-                cloud_records.append(properties)
+        for f in results['features']:
+            props = f['properties']
+            if props.get('cloud_frac') is not None:
+                cloud_records.append(props)
 
 df_cloud = pd.DataFrame(cloud_records)
 
 if df_cloud.empty:
-    raise ValueError('No cloud data were returned. Check the MOD09GA collection and dates.')
+    raise ValueError('No cloud data returned')
 
 df_cloud['date'] = pd.to_datetime(df_cloud['date'])
 df_cloud.to_csv(base_folder + '/tables/daily_cloud_fraction.csv', index=False)
-
-print('Daily cloud extraction complete')
+print('Cloud extraction done')
 print(df_cloud.head())
 
 
-# Calculate seasonal AOD and cloud summaries
-
-def find_season(month, year):
+# Seasonal summaries
+def get_season(month, year):
     if (year == 2019 and month == 12) or (year == 2020 and month in [1, 2]):
         return 'Harmattan'
     if year == 2020 and month in [6, 7, 8, 9]:
         return 'Monsoon'
     return None
 
-df_aod['season'] = df_aod.apply(
-    lambda row: find_season(row['month'], row['year']), axis=1
-)
+df_aod['season'] = df_aod.apply(lambda r: get_season(r['month'], r['year']), axis=1)
 
-# Each AOD value represents one monthly mean.
-aod_season = (
-    df_aod.dropna(subset=['season', 'AOD_mean'])
-    .groupby(['city', 'season'])['AOD_mean']
-    .agg(['mean', 'std', 'count'])
-    .reset_index()
-)
-
+aod_season = (df_aod.dropna(subset=['season', 'AOD_mean'])
+              .groupby(['city', 'season'])['AOD_mean']
+              .agg(['mean', 'std', 'count'])
+              .reset_index())
 aod_season.columns = ['city', 'season', 'AOD_mean', 'AOD_std', 'AOD_months']
 
-# Each cloud value represents one daily cloud fraction.
-cloud_season = (
-    df_cloud.groupby(['city', 'season'])['cloud_frac']
-    .agg(['mean', 'std', 'count'])
-    .reset_index()
-)
-
+cloud_season = (df_cloud.groupby(['city', 'season'])['cloud_frac']
+                .agg(['mean', 'std', 'count'])
+                .reset_index())
 cloud_season.columns = ['city', 'season', 'cloud_mean', 'cloud_std', 'cloud_days']
 
 print('Seasonal AOD')
 print(aod_season.round(3).to_string(index=False))
-
 print('\nSeasonal cloud fraction')
 print(cloud_season.round(3).to_string(index=False))
 
 
-# Plot seasonal mean AOD for each city
-
+# Seasonal AOD plot
 city_order = list(cities.keys())
 x = np.arange(len(city_order))
-bar_width = 0.35
+width = 0.35
 
 fig, ax = plt.subplots(figsize=(9, 5))
 
 for i, season in enumerate(['Harmattan', 'Monsoon']):
-    season_data = aod_season[aod_season['season'] == season]
-    season_data = season_data.set_index('city').reindex(city_order)
-
-    positions = x + (i - 0.5) * bar_width
-
-    ax.bar(
-        positions,
-        season_data['AOD_mean'],
-        bar_width,
-        yerr=season_data['AOD_std'],
-        capsize=4,
-        label=season
-    )
+    data = aod_season[aod_season['season'] == season].set_index('city').reindex(city_order)
+    ax.bar(x + (i - 0.5) * width,
+           data['AOD_mean'],
+           width,
+           yerr=data['AOD_std'],
+           capsize=4,
+           label=season)
 
 ax.set_xticks(x)
 ax.set_xticklabels(city_order)
 ax.set_ylabel('AOD at 550 nm')
-ax.set_title('Seasonal mean AOD: Harmattan and monsoon')
+ax.set_title('Seasonal mean AOD')
 ax.legend()
 ax.grid(axis='y', alpha=0.3)
-
 plt.tight_layout()
 plt.savefig(base_folder + '/charts/seasonal_AOD.png', dpi=300)
 plt.show()
 
 
-# Plot seasonal cloud fraction for each city
-
-x = np.arange(len(city_order))
-bar_width = 0.35
-
+# Seasonal cloud fraction plot
 fig, ax = plt.subplots(figsize=(9, 5))
 
 for i, season in enumerate(['Harmattan', 'Monsoon']):
-    season_data = cloud_season[cloud_season['season'] == season]
-    season_data = season_data.set_index('city').reindex(city_order)
-
-    ax.bar(
-        x + (i - 0.5) * bar_width,
-        season_data['cloud_mean'],
-        bar_width,
-        yerr=season_data['cloud_std'],
-        capsize=4,
-        label=season
-    )
+    data = cloud_season[cloud_season['season'] == season].set_index('city').reindex(city_order)
+    ax.bar(x + (i - 0.5) * width,
+           data['cloud_mean'],
+           width,
+           yerr=data['cloud_std'],
+           capsize=4,
+           label=season)
 
 ax.set_xticks(x)
 ax.set_xticklabels(city_order)
 ax.set_ylabel('Daily cloudy-pixel fraction')
 ax.set_ylim(0, 1.05)
-ax.set_title('Daily cloud fraction: Harmattan and monsoon')
+ax.set_title('Daily cloud fraction')
 ax.legend()
 ax.grid(axis='y', alpha=0.3)
-
 plt.tight_layout()
 plt.savefig(base_folder + '/charts/seasonal_cloud_fraction.png', dpi=300)
 plt.show()
 
 
-# Create the combined seasonal summary table
+# Combined summary table
+summary = pd.merge(aod_season, cloud_season, on=['city', 'season'], how='inner')
+summary = summary.sort_values(['city', 'season']).reset_index(drop=True)
 
-summary = pd.merge(
-    aod_season,
-    cloud_season,
-    on=['city', 'season'],
-    how='inner'
-)
+report = summary.copy()
+report['AOD mean ± SD'] = report.apply(
+    lambda r: f"{r['AOD_mean']:.2f} ± {r['AOD_std']:.2f}" if pd.notna(r['AOD_std']) else f"{r['AOD_mean']:.2f}",
+    axis=1)
+report['Cloud mean ± SD'] = report.apply(
+    lambda r: f"{r['cloud_mean']:.2f} ± {r['cloud_std']:.2f}" if pd.notna(r['cloud_std']) else f"{r['cloud_mean']:.2f}",
+    axis=1)
 
-summary = summary.sort_values(
-    by=['city', 'season']
-).reset_index(drop=True)
+report = report[['city', 'season', 'AOD mean ± SD', 'AOD_months', 'Cloud mean ± SD', 'cloud_days']]
+report.columns = ['City', 'Season', 'AOD mean ± SD', 'AOD months', 'Cloud mean ± SD', 'Cloud days']
 
-# Make a readable version for reports
-report_table = summary.copy()
-
-report_table['AOD mean ± SD'] = report_table.apply(
-    lambda row: f"{row['AOD_mean']:.2f} ± {row['AOD_std']:.2f}"
-    if pd.notna(row['AOD_std']) else f"{row['AOD_mean']:.2f} ± NA",
-    axis=1
-)
-
-report_table['Cloud mean ± SD'] = report_table.apply(
-    lambda row: f"{row['cloud_mean']:.2f} ± {row['cloud_std']:.2f}"
-    if pd.notna(row['cloud_std']) else f"{row['cloud_mean']:.2f} ± NA",
-    axis=1
-)
-
-report_table = report_table[
-    ['city', 'season', 'AOD mean ± SD', 'AOD_months',
-     'Cloud mean ± SD', 'cloud_days']
-]
-
-report_table.columns = [
-    'City', 'Season', 'AOD mean ± SD', 'AOD months',
-    'Cloud mean ± SD', 'Cloud days'
-]
-
-print(report_table.to_string(index=False))
+print(report.to_string(index=False))
 
 summary.to_csv(base_folder + '/tables/combined_summary.csv', index=False)
-report_table.to_csv(base_folder + '/tables/combined_summary_report.csv', index=False)
+report.to_csv(base_folder + '/tables/combined_summary_report.csv', index=False)
 
-print('\nTables and charts saved in:', base_folder)
-
-
-# Enter verified figures below.
-# Leave the list empty if you do not have confirmed records.
-
-training_data = [
-    # {'group': 'Cohort 1', 'participants': 0, 'completed': 0}
-]
-
-if len(training_data) > 0:
-    training_df = pd.DataFrame(training_data)
-    print(training_df.to_string(index=False))
-
-    training_df.to_csv(
-        base_folder + '/tables/training_impact.csv',
-        index=False
-    )
-else:
-    print('No verified training figures entered. No training chart was created.')
+print('\nSaved to:', base_folder)
