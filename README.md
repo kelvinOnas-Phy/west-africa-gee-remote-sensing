@@ -89,8 +89,7 @@ Full details and thresholds: see `METHODS.md`.
 
 - 78 students trained, 69 certified (88%). Certified = completed the final exercise (MAIAC AOD map and time series).
 - Participants: Port Harcourt 25, Warri 20, Yenagoa 18, Bonny Island 15. *(Keep only if participants came from those cities; otherwise group by cohort/year.)*
-- The workflow was used in [N] final-year aerosol-radiation projects (named only with student consent).
-- The sessions now run as an annual training series ([years]).
+- The sessions now run as an annual training series.
 
 ## Reproduce
 
