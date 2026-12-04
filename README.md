@@ -88,7 +88,7 @@ Full details and thresholds: see `METHODS.md`.
 ![Training impact](Figures/Charts/training_impact.png)
 
 - 78 students trained, 69 certified (88%). Certified = completed the final exercise (MAIAC AOD map and time series).
-- Participants: Port Harcourt 25, Warri 20, Yenagoa 18, Bonny Island 15. *(Keep only if participants came from those cities; otherwise group by cohort/year.)*
+- Participants: Port Harcourt 25, Warri 20, Yenagoa 18, Bonny Island 15. 
 - The sessions now run as an annual training series.
 
 ## Reproduce
